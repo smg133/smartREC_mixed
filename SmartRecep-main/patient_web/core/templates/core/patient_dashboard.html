@@ -1,0 +1,292 @@
+{% extends "core/base.html" %}
+
+{% block title %}Patient Dashboard • SmartRec{% endblock %}
+
+{% block content %}
+<section class="mb-6">
+  <h1 class="text-2xl font-semibold text-slate-900">Patient Dashboard</h1>
+  <p class="text-sm text-slate-500">
+    Book an appointment with your doctor and manage your visits.
+  </p>
+
+  <div class="mt-3">
+    {% if selected_doctor %}
+      <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 border border-emerald-100">
+        Viewing calendar for
+        <span class="ml-1 font-semibold">
+          {{ selected_doctor.get_full_name|default:selected_doctor.username }}
+        </span>
+      </span>
+    {% else %}
+      <span class="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 border border-amber-100">
+        Select a doctor from the <span class="mx-1 font-semibold">Doctors</span> tab
+        and click <span class="font-semibold">"View calendar"</span> to see their availability.
+      </span>
+    {% endif %}
+  </div>
+</section>
+
+<section class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4">
+  <div id="calendar"
+       {% if selected_doctor %}
+         data-doctor-id="{{ selected_doctor.id }}"
+       {% endif %}></div>
+</section>
+
+<!-- Booking modal -->
+<div id="bookingModal"
+     class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50">
+  <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+    <h3 class="text-lg font-semibold text-slate-900 mb-3">
+      Request appointment
+    </h3>
+
+    <p class="text-xs text-slate-500 mb-3">
+      Time: <span id="bookingTime" class="font-medium text-slate-700"></span>
+    </p>
+
+    <div class="space-y-3 mb-4">
+      <div>
+        <label for="reasonInput" class="block text-xs font-medium text-slate-700 mb-1">
+          Reason for visit
+        </label>
+        <textarea id="reasonInput"
+                  rows="2"
+                  class="w-full rounded-lg border border-slate-200 text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                  placeholder="e.g. Follow-up, consultation, check-up..."></textarea>
+      </div>
+
+      <div>
+        <label for="notesInput" class="block text-xs font-medium text-slate-700 mb-1">
+          Notes (optional)
+        </label>
+        <textarea id="notesInput"
+                  rows="2"
+                  class="w-full rounded-lg border border-slate-200 text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                  placeholder="Anything else your doctor should know."></textarea>
+      </div>
+    </div>
+
+    <div class="flex justify-between items-center gap-3">
+      <button id="bookingCancel"
+              class="px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-700 hover:bg-slate-50">
+        Close
+      </button>
+
+      <button id="bookingSubmit"
+              class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700">
+        Send request
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- FullCalendar -->
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+
+<script>
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+  const csrftoken = getCookie('csrftoken');
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const calendarEl = document.getElementById('calendar');
+    if (!calendarEl) return;
+
+    const doctorId = calendarEl.dataset.doctorId || null;
+
+    // Modal elements (used only when booking doctor slots)
+    const bookingModal = document.getElementById('bookingModal');
+    const bookingTime = document.getElementById('bookingTime');
+    const reasonInput = document.getElementById('reasonInput');
+    const notesInput = document.getElementById('notesInput');
+    const bookingCancel = document.getElementById('bookingCancel');
+    const bookingSubmit = document.getElementById('bookingSubmit');
+
+    let currentSlotId = null;
+
+    function openModal(text) {
+      bookingTime.textContent = text;
+      bookingModal.classList.remove('hidden');
+      bookingModal.classList.add('flex');
+    }
+
+    function closeModal() {
+      bookingModal.classList.add('hidden');
+      bookingModal.classList.remove('flex');
+      currentSlotId = null;
+      if (reasonInput) reasonInput.value = '';
+      if (notesInput) notesInput.value = '';
+    }
+
+    if (bookingCancel) {
+      bookingCancel.addEventListener('click', closeModal);
+    }
+
+    // =========================================
+    // MODE 1 – DOCTOR AVAILABILITY CALENDAR
+    // (when coming from "View calendar")
+    // =========================================
+    if (doctorId) {
+      const calendar = new FullCalendar.Calendar(calendarEl, {
+        initialView: 'timeGridWeek',
+        height: 'auto',
+        expandRows: true,
+        nowIndicator: true,
+        stickyHeaderDates: true,
+        firstDay: 1,
+        allDaySlot: false,
+        slotMinTime: '06:00:00',
+        slotMaxTime: '18:00:00',
+        slotDuration: '00:30:00',
+
+        headerToolbar: {
+          left: 'prev,next today',
+          center: 'title',
+          right: 'timeGridDay,timeGridWeek,dayGridMonth'
+        },
+
+        displayEventTime: true,
+
+        eventTimeFormat: { hour: 'numeric', minute: '2-digit', hour12: true },
+
+        events: function (info, success, failure) {
+          const url = `/api/slots/?doctor=${doctorId}` +
+                      `&start=${encodeURIComponent(info.startStr)}` +
+                      `&end=${encodeURIComponent(info.endStr)}`;
+
+          fetch(url)
+            .then(r => r.json())
+            .then(success)
+            .catch(failure);
+        },
+
+        eventClick: function (info) {
+          const ev = info.event;
+          const props = ev.extendedProps || {};
+
+          // Patients can only request if slot is bookable
+          if (!props.bookable) {
+            return;
+          }
+
+          currentSlotId = ev.id;
+          const start = ev.start;
+          const end = ev.end;
+          const timeText = start.toLocaleString() + ' → ' + end.toLocaleString();
+          openModal(timeText);
+        }
+      });
+
+      calendar.render();
+
+      if (bookingSubmit) {
+        bookingSubmit.addEventListener('click', function () {
+          if (!currentSlotId) {
+            return;
+          }
+
+          const reason = reasonInput.value.trim();
+          const notes = notesInput.value.trim();
+
+          const formData = new FormData();
+          formData.append('slot_id', currentSlotId);
+          formData.append('doctor_id', doctorId);
+          formData.append('reason', reason);
+          formData.append('notes', notes);
+
+          fetch('/api/book/', {
+            method: 'POST',
+            headers: {
+              'X-CSRFToken': csrftoken
+            },
+            body: formData
+          })
+            .then(r => r.json())
+            .then(function (data) {
+              if (data.error) {
+                alert(data.error);
+                return;
+              }
+              alert(data.message || 'Appointment request sent.');
+              closeModal();
+              calendar.refetchEvents();
+            })
+            .catch(function () {
+              alert('Network error.');
+            });
+        });
+      }
+
+      return; // end doctor mode
+    }
+
+    // =========================================
+    // MODE 2 – PATIENT'S OWN UPCOMING APPOINTMENTS
+    // (default when NO doctorId)
+    // =========================================
+    const calendar = new FullCalendar.Calendar(calendarEl, {
+      initialView: 'timeGridWeek',
+      height: 'auto',
+      expandRows: true,
+      nowIndicator: true,
+      stickyHeaderDates: true,
+      firstDay: 1,
+      allDaySlot: false,
+      slotMinTime: '06:00:00',
+      slotMaxTime: '18:00:00',
+      slotDuration: '00:30:00',
+
+      headerToolbar: {
+        left: 'prev,next today',
+        center: 'title',
+        right: 'timeGridDay,timeGridWeek,dayGridMonth'
+      },
+
+      displayEventTime: true,
+
+      eventTimeFormat: { hour: 'numeric', minute: '2-digit', hour12: true },
+
+      events: function (info, success, failure) {
+        const url = `/api/my-appointments/?as_events=1` +
+                    `&start=${encodeURIComponent(info.startStr)}` +
+                    `&end=${encodeURIComponent(info.endStr)}`;
+
+        fetch(url)
+          .then(r => r.json())
+          .then(success)
+          .catch(failure);
+      },
+
+      eventClick: function (info) {
+        const ev = info.event;
+        const props = ev.extendedProps || {};
+        const doctor = props.doctorName || '';
+        const status = props.statusLabel || '';
+        const reason = props.reason || '';
+        const notes = props.notes || '';
+
+        let msg = `${doctor}\nStatus: ${status}`;
+        if (reason) msg += `\nReason: ${reason}`;
+        if (notes) msg += `\nNotes: ${notes}`;
+        alert(msg); // we’ll replace this with a nice modal later
+      }
+    });
+
+    calendar.render();
+  });
+</script>
+{% endblock %}

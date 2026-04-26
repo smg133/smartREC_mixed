@@ -1,0 +1,36 @@
+{% extends "core/base.html" %}
+{% block title %}My Patients{% endblock %}
+
+{% block content %}
+<div class="py-2 space-y-5">
+
+  <div class="flex items-center justify-between">
+    <h1 class="text-xl font-bold text-slate-900">My Patients</h1>
+    <span class="text-xs text-slate-400">{{ patients|length }} patient{{ patients|length|pluralize }}</span>
+  </div>
+
+  {% if patients %}
+    <div class="bg-white border rounded-2xl divide-y divide-slate-100 overflow-hidden">
+      {% for p in patients %}
+      <div class="flex items-center justify-between px-6 py-4">
+        <div>
+          <p class="text-sm font-semibold text-slate-900">
+            {{ p.get_full_name|default:p.username }}
+          </p>
+          <p class="text-xs text-slate-500">{{ p.email }}</p>
+        </div>
+        <a href="{% url 'doctor_patient_log' patient_id=p.pk %}"
+           class="px-4 py-2 rounded-full bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
+          View Log
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="bg-white border rounded-2xl px-6 py-12 text-center text-sm text-slate-400">
+      No patients yet. Appointments you accept will appear here.
+    </div>
+  {% endif %}
+
+</div>
+{% endblock %}

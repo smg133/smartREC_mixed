@@ -1,0 +1,142 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <title>{% block title %}Doctor Portal • SmartRec{% endblock %}</title>
+
+  <!-- Inter font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet"
+  >
+
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui'],
+          }
+        }
+      }
+    }
+  </script>
+</head>
+
+<body class="bg-slate-50 font-sans">
+  <!-- Top bar -->
+  <header class="bg-white border-b">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center gap-4">
+      <!-- Brand -->
+      <a href="{% url 'doctor_dashboard' %}" class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center text-sm font-semibold">
+          DR
+        </div>
+        <div>
+          <p class="text-[11px] font-semibold tracking-wide uppercase text-slate-500">
+            SmartRec
+          </p>
+          <p class="text-sm font-semibold text-slate-900">
+            Doctor Portal
+          </p>
+        </div>
+      </a>
+
+      {% if request.user.is_authenticated and request.user.role == request.user.Role.DOCTOR %}
+        {% with url_name=request.resolver_match.url_name %}
+          <!-- Nav pills -->
+          <nav class="ml-8 flex items-center gap-2 text-xs sm:text-sm rounded-full bg-slate-100 px-1 py-1">
+            <!-- Dashboard -->
+            <a href="{% url 'doctor_dashboard' %}"
+               class="px-3 py-1.5 rounded-full
+                      {% if url_name == 'doctor_dashboard' %}
+                        bg-slate-900 text-white shadow-sm
+                      {% else %}
+                        text-slate-700 hover:bg-white
+                      {% endif %}">
+              Dashboard
+            </a>
+
+            <!-- Requests (appointment management list) -->
+            <a href="{% url 'doctor_appointments' %}"
+               class="px-3 py-1.5 rounded-full
+                      {% if url_name == 'doctor_appointments' %}
+                        bg-slate-900 text-white shadow-sm
+                      {% else %}
+                        text-slate-700 hover:bg-white
+                      {% endif %}">
+              Requests
+            </a>
+
+            <!-- Profile -->
+            <a href="{% url 'doctor_profile' %}"
+               class="px-3 py-1.5 rounded-full
+                      {% if url_name == 'doctor_profile' or url_name == 'doctor_profile_edit' %}
+                        bg-slate-900 text-white shadow-sm
+                      {% else %}
+                        text-slate-700 hover:bg-white
+                      {% endif %}">
+              Profile
+            </a>
+
+            <!-- My Patients -->
+            <a href="{% url 'doctor_patients_list' %}"
+               class="px-3 py-1.5 rounded-full
+                      {% if url_name == 'doctor_patients_list' or url_name == 'doctor_patient_log' %}
+                        bg-slate-900 text-white shadow-sm
+                      {% else %}
+                        text-slate-700 hover:bg-white
+                      {% endif %}">
+              Patients
+            </a>
+          </nav>
+        {% endwith %}
+      {% endif %}
+
+      <!-- Right: logout / login -->
+      <div class="ml-auto">
+        {% if request.user.is_authenticated %}
+          <a href="{% url 'logout' %}"
+             class="inline-flex items-center rounded-full bg-slate-900 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow hover:bg-black">
+            Logout
+          </a>
+        {% else %}
+          <a href="{% url 'login' %}"
+             class="inline-flex items-center rounded-full bg-slate-900 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow hover:bg-black">
+            Login
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-8">
+    {% if messages %}
+      <div class="mb-4 space-y-2">
+        {% for message in messages %}
+          <div
+            class="px-3 py-2 rounded-lg text-sm
+                   {% if message.tags == 'error' %}
+                     bg-red-100 text-red-800
+                   {% elif message.tags == 'success' %}
+                     bg-emerald-100 text-emerald-800
+                   {% else %}
+                     bg-slate-100 text-slate-800
+                   {% endif %}">
+            {{ message }}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

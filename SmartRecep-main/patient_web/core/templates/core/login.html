@@ -1,0 +1,144 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login - SmartRec</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --overlay: rgba(0,0,0,0.45); }
+    html, body { height: 100%; }
+    body { font-family: 'Poppins','Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,'Helvetica Neue',Arial; overflow: hidden; }
+    .bg-gradient { position: fixed; inset: 0; z-index: -3;
+      background: radial-gradient(1200px 800px at 10% 10%, rgba(255,255,255,0.08), transparent 60%),
+                  linear-gradient(135deg, #4f46e5 0%, #a855f7 100%);
+    }
+    .overlay { position: fixed; inset: 0; background: var(--overlay); z-index: -1; }
+    .marquee { position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .10; }
+    .marquee__inner { position: absolute; left:-5%; right:-5%; top:10%; display:flex; gap:4rem; white-space:nowrap; animation: m 30s linear infinite; }
+    .marquee--reverse .marquee__inner { top:auto; bottom:12%; animation-direction: reverse; }
+    .marquee__row { font-family:'Plus Jakarta Sans',sans-serif; font-weight:800; letter-spacing:.08em; font-size:clamp(3.5rem,10vw,12rem); line-height:1; -webkit-text-stroke:2px rgba(255,255,255,.6); color:transparent; text-shadow:0 0 30px rgba(255,255,255,.25); user-select:none; }
+    .marquee__row span { display:inline-block; background: linear-gradient(90deg, rgba(255,255,255,.85), rgba(255,255,255,.45)); -webkit-background-clip:text; background-clip:text; color:transparent; filter: drop-shadow(0 2px 12px rgba(0,0,0,.35)); }
+    @keyframes m { to { transform: translateX(-50%); } }
+    .bg-bubbles { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events:none; }
+    .bg-bubbles li { position:absolute; width:34px; height:34px; border-radius:9999px; background:rgba(255,255,255,.12); box-shadow:inset 0 8px 30px rgba(0,0,0,.25); bottom:-160px; animation: floatUp 22s linear infinite; }
+    @keyframes floatUp { 0%{transform:translateY(0) rotate(0deg); opacity:1;} 100%{transform:translateY(-1100px) rotate(720deg); opacity:0;} }
+    .glass { backdrop-filter: blur(10px) saturate(1.1); -webkit-backdrop-filter: blur(10px) saturate(1.1); }
+    .floating-controls { position: fixed; top: 14px; right: 14px; z-index: 20; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div id="bgGradient" class="bg-gradient"></div>
+  <div class="overlay"></div>
+
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee__inner">
+      <div class="marquee__row"><span>SMARTREC • SMARTREC • SMARTREC • SMARTREC • SMARTREC •</span></div>
+      <div class="marquee__row"><span>SMARTREC • SMARTREC • SMARTREC • SMARTREC • SMARTREC •</span></div>
+      <div class="marquee__row"><span>SMARTREC • SMARTREC • SMARTREC • SMARTREC • SMARTREC •</span></div>
+    </div>
+  </div>
+  <div class="marquee marquee--reverse" aria-hidden="true">
+    <div class="marquee__inner">
+      <div class="marquee__row"><span>SMARTREC • SMARTREC • SMARTREC • SMARTREC • SMARTREC •</span></div>
+      <div class="marquee__row"><span>SMARTREC • SMARTREC • SMARTREC • SMARTREC • SMARTREC •</span></div>
+      <div class="marquee__row"><span>SMARTREC • SMARTREC • SMARTREC • SMARTREC • SMARTREC •</span></div>
+    </div>
+  </div>
+
+  <ul class="bg-bubbles">
+    <li></li><li></li><li></li><li></li><li></li>
+    <li></li><li></li><li></li><li></li><li></li>
+  </ul>
+
+  <div class="floating-controls flex items-center gap-2">
+    <button id="accentBtn" class="glass rounded-xl shadow-lg px-3 py-2 text-xs font-medium text-white/90 bg-white/10 hover:bg-white/20 transition flex items-center gap-2">
+      <i data-feather="aperture"></i><span>Accent Shuffle</span>
+    </button>
+  </div>
+
+  <div class="container mx-auto px-6 py-24 flex items-center justify-center">
+    <div class="w-full max-w-md bg-white/90 glass rounded-2xl shadow-2xl overflow-hidden border border-white/20">
+      <div class="px-8 py-10">
+        <div class="text-center mb-8">
+          <i data-feather="activity" class="text-indigo-600 w-12 h-12 mx-auto mb-4"></i>
+          <h2 class="text-3xl font-bold text-gray-800">Welcome Back</h2>
+          <p class="text-gray-600 mt-2">Sign in to your account</p>
+        </div>
+
+        {% if messages %}
+  {% for m in messages %}
+    {% if forloop.last %}
+      <div class="text-sm {% if 'error' in m.tags %}text-red-600{% else %}text-emerald-600{% endif %} mb-3">
+        {{ m }}
+      </div>
+    {% endif %}
+  {% endfor %}
+{% endif %}
+
+        <!-- ADDED: action to post to the named URL -->
+        <form method="post" action="{% url 'login' %}" class="space-y-6">
+          {% csrf_token %}
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Email or Username</label>
+            <input type="text" name="login" required
+                   class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                   placeholder="you@domain.com or username" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+            <input type="password" name="password" required
+                   class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                   placeholder="••••••••" />
+          </div>
+          <button type="submit"
+                  class="w-full bg-indigo-600 text-white py-3 px-4 rounded-lg hover:bg-indigo-700 transition font-medium flex items-center justify-center gap-2">
+            <i data-feather="log-in" class="w-4 h-4"></i>
+            <span>Sign In</span>
+          </button>
+        </form>
+
+        <div class="mt-6 text-center">
+          <p class="text-gray-600">Don't have an account?
+            <a href="{% url 'register' %}" class="text-indigo-600 font-medium hover:text-indigo-500">Sign up</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    feather.replace();
+    document.querySelectorAll('.bg-bubbles li').forEach((b, i) => {
+      b.style.left = `${Math.random() * 100}%`;
+      const s = 24 + Math.random() * 44;
+      b.style.width = `${s}px`; b.style.height = `${s}px`;
+      b.style.animationDelay = `${i * 1.3}s`;
+      b.style.animationDuration = `${18 + Math.random() * 20}s`;
+      b.style.opacity = `${0.06 + Math.random() * 0.2}`;
+    });
+
+    const accents = [
+      { from: '#4f46e5', to: '#a855f7' },
+      { from: '#06b6d4', to: '#6366f1' },
+      { from: '#22c55e', to: '#0ea5e9' },
+      { from: '#f97316', to: '#ef4444' },
+      { from: '#e11d48', to: '#7c3aed' },
+    ];
+    const bgGradient = document.getElementById('bgGradient');
+    function shuffleAccent(){
+      const a = accents[Math.floor(Math.random()*accents.length)];
+      bgGradient.style.background = `radial-gradient(1200px 800px at 10% 10%, rgba(255,255,255,0.08), transparent 60%), linear-gradient(135deg, ${a.from} 0%, ${a.to} 100%)`;
+      document.querySelectorAll('button[type="submit"]').forEach(btn=>{
+        btn.classList.remove('bg-indigo-600','hover:bg-indigo-700');
+        btn.style.background = `linear-gradient(90deg, ${a.from}, ${a.to})`;
+      });
+      document.querySelectorAll('i[data-feather="activity"]').forEach(i=> i.style.color = a.from);
+    }
+    document.getElementById('accentBtn').addEventListener('click', shuffleAccent);
+  </script>
+</body>
+</html>

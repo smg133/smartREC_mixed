@@ -1,0 +1,240 @@
+{% extends "core/base.html" %}
+
+{% block title %}Doctor Dashboard • SmartRec{% endblock %}
+
+{% block content %}
+<section class="mb-6">
+  <h1 class="text-2xl font-semibold text-slate-900">Doctor Dashboard</h1>
+  <p class="text-sm text-slate-500">
+    Your availability calendar. Slots are auto-generated from
+    <span class="font-semibold">6:00 a.m. to 6:00 p.m.</span>
+    for the next 10 days. Click a slot to see its details or remove it.
+  </p>
+</section>
+
+<section class="bg-white rounded-2xl shadow-sm border border-slate-100 p-4">
+  <div id="calendar"></div>
+</section>
+
+<!-- Modal -->
+<div id="slotModal"
+     class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50">
+  <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+    <h3 id="slotModalTitle" class="text-lg font-semibold text-slate-900 mb-3"></h3>
+
+    <div class="text-sm text-slate-700 space-y-2 mb-4">
+      <p><span class="font-medium">Time:</span> <span id="slotModalTime"></span></p>
+
+      <div id="slotModalAppointment" class="hidden space-y-1">
+        <p><span class="font-medium">Patient:</span> <span id="slotModalPatient"></span></p>
+        <p><span class="font-medium">Status:</span> <span id="slotModalStatus"></span></p>
+
+        <p id="slotModalReasonWrapper" class="hidden">
+          <span class="font-medium">Reason:</span>
+          <span id="slotModalReason"></span>
+        </p>
+
+        <p id="slotModalNotesWrapper" class="hidden">
+          <span class="font-medium">Notes:</span>
+          <span id="slotModalNotes"></span>
+        </p>
+      </div>
+
+      <div id="slotModalFree" class="hidden space-y-1">
+        <p>This is a free slot with no appointment attached.</p>
+        <p class="text-xs text-slate-500">
+          You can remove this slot if you no longer want to offer this time.
+        </p>
+      </div>
+    </div>
+
+    <div class="flex justify-between items-center gap-3">
+      <button id="slotModalClose"
+              class="px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-700 hover:bg-slate-50">
+        Close
+      </button>
+
+      <button id="slotModalAction"
+              class="px-4 py-2 rounded-lg text-sm font-medium text-white">
+      </button>
+    </div>
+  </div>
+</div>
+
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+
+<script>
+  function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, name.length + 1) === (name + '=')) {
+          cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+          break;
+        }
+      }
+    }
+    return cookieValue;
+  }
+
+  const csrftoken = getCookie("csrftoken");
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const calendarEl = document.getElementById("calendar");
+
+    const slotModal = document.getElementById("slotModal");
+    const slotModalTitle = document.getElementById("slotModalTitle");
+    const slotModalTime = document.getElementById("slotModalTime");
+    const slotModalAppointment = document.getElementById("slotModalAppointment");
+    const slotModalFree = document.getElementById("slotModalFree");
+    const slotModalPatient = document.getElementById("slotModalPatient");
+    const slotModalStatus = document.getElementById("slotModalStatus");
+    const slotModalReasonWrapper = document.getElementById("slotModalReasonWrapper");
+    const slotModalReason = document.getElementById("slotModalReason");
+    const slotModalNotesWrapper = document.getElementById("slotModalNotesWrapper");
+    const slotModalNotes = document.getElementById("slotModalNotes");
+    const slotModalClose = document.getElementById("slotModalClose");
+    const slotModalAction = document.getElementById("slotModalAction");
+
+    let currentSlotId = null;
+    let currentAppointmentId = null;
+    let currentAction = null;
+
+    const calendar = new FullCalendar.Calendar(calendarEl, {
+      initialView: "timeGridWeek",
+      height: "auto",
+      expandRows: true,
+      nowIndicator: true,
+      stickyHeaderDates: true,
+      firstDay: 1,
+      allDaySlot: false,
+      slotMinTime: "06:00:00",
+      slotMaxTime: "18:00:00",
+      slotDuration: "00:30:00",
+
+      headerToolbar: {
+        left: "prev,next today",
+        center: "title",
+        right: "timeGridDay,timeGridWeek,dayGridMonth"
+      },
+
+      displayEventTime: true,
+
+      eventTimeFormat: { hour: 'numeric', minute: '2-digit', hour12: true },
+
+      events: (info, success, failure) => {
+        const params = new URLSearchParams({
+          start: info.startStr,
+          end: info.endStr
+        });
+        fetch(`/api/slots/?${params.toString()}`)
+          .then(r => r.json())
+          .then(success)
+          .catch(failure);
+      },
+
+      eventClick: (info) => {
+        const ev = info.event;
+        const props = ev.extendedProps || {};
+
+        currentSlotId = ev.id;
+        currentAppointmentId = props.appointmentId || null;
+
+        slotModalTime.textContent =
+          ev.start.toLocaleString() + " → " + ev.end.toLocaleString();
+
+        if (props.hasAppointment) {
+          slotModalTitle.textContent = "Appointment details";
+          slotModalAppointment.classList.remove("hidden");
+          slotModalFree.classList.add("hidden");
+
+          slotModalPatient.textContent = props.patientName || "—";
+          slotModalStatus.textContent = props.status || "—";
+
+          if (props.reason) {
+            slotModalReasonWrapper.classList.remove("hidden");
+            slotModalReason.textContent = props.reason;
+          } else {
+            slotModalReasonWrapper.classList.add("hidden");
+          }
+
+          if (props.notes) {
+            slotModalNotesWrapper.classList.remove("hidden");
+            slotModalNotes.textContent = props.notes;
+          } else {
+            slotModalNotesWrapper.classList.add("hidden");
+          }
+
+          currentAction = "cancel";
+          slotModalAction.textContent = "Cancel appointment";
+          slotModalAction.classList.remove("bg-amber-600", "hover:bg-amber-700");
+          slotModalAction.classList.add("bg-red-600", "hover:bg-red-700");
+        } else {
+          slotModalTitle.textContent = props.displayStatus === "Expired"
+            ? "Expired slot"
+            : "Free slot";
+
+          slotModalAppointment.classList.add("hidden");
+          slotModalFree.classList.remove("hidden");
+          slotModalReasonWrapper.classList.add("hidden");
+          slotModalNotesWrapper.classList.add("hidden");
+
+          currentAction = "deleteSlot";
+          slotModalAction.textContent = "Remove this slot";
+          slotModalAction.classList.remove("bg-red-600", "hover:bg-red-700");
+          slotModalAction.classList.add("bg-amber-600", "hover:bg-amber-700");
+        }
+
+        slotModal.classList.remove("hidden");
+        slotModal.classList.add("flex");
+      },
+    });
+
+    calendar.render();
+
+    function closeModal() {
+      slotModal.classList.add("hidden");
+      slotModal.classList.remove("flex");
+      currentSlotId = null;
+      currentAppointmentId = null;
+      currentAction = null;
+    }
+
+    slotModalClose.addEventListener("click", closeModal);
+
+    slotModalAction.addEventListener("click", () => {
+      if (!currentAction || !currentSlotId) return;
+
+      let url = "";
+      if (currentAction === "cancel") {
+        if (!currentAppointmentId) return;
+        url = `/api/doctor/appointment/${currentAppointmentId}/cancel/`;
+      } else {
+        url = `/api/doctor/slot/${currentSlotId}/delete/`;
+      }
+
+      fetch(url, {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": csrftoken || "",
+        },
+      })
+        .then(r => r.json())
+        .then(data => {
+          if (!data.ok) {
+            alert(data.error || "Action failed.");
+            return;
+          }
+          closeModal();
+          calendar.refetchEvents();
+        })
+        .catch(() => {
+          alert("Network error.");
+        });
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,55 @@
+services:
+  db:
+    image: postgres:16
+    container_name: medscheduler_db
+    environment:
+      POSTGRES_DB: medscheduler
+      POSTGRES_USER: meds
+      POSTGRES_PASSWORD: meds_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    restart: unless-stopped
+
+  patient_web:
+    build: ./patient_web
+    container_name: patient_web
+    command: ["/bin/sh", "-c", "/app/entrypoint.sh"]
+    env_file: .env
+    environment:
+      DJANGO_SETTINGS_MODULE: patient_site.settings
+      DB_NAME: ${PATIENT_DB_NAME}
+      DB_HOST: ${DB_HOST}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_PORT: ${DB_PORT}
+    volumes:
+      - ./patient_web:/app
+    depends_on:
+      - db
+    ports:
+      - "8000:8000"
+
+  doctor_web:
+    build: ./doctor_web
+    container_name: doctor_web
+    command: ["/bin/sh", "-c", "/app/entrypoint.sh"]
+    env_file: .env
+    environment:
+      DJANGO_SETTINGS_MODULE: doctor_site.settings
+      DB_NAME: ${DOCTOR_DB_NAME}
+      DB_HOST: ${DB_HOST}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_PORT: ${DB_PORT}
+    volumes:
+      - ./doctor_web:/app
+    depends_on:
+      - db
+    ports:
+      - "8001:8001"
+
+volumes:
+  pgdata: {}

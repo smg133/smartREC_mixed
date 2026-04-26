@@ -1,0 +1,127 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{% block title %}Patient{% endblock %}</title>
+
+  <!-- Inter font (same as doctor) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet"
+  >
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui'],
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-50 font-sans">
+
+  <!-- GLOBAL PATIENT NAVBAR -->
+  <header class="bg-white border-b">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+      <!-- Brand -->
+      <a href="{% url 'patient_dashboard' %}" class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center text-sm font-semibold">
+          PT
+        </div>
+        <div>
+          <p class="text-[11px] font-semibold tracking-wide uppercase text-slate-500">
+            SmartRec
+          </p>
+          <p class="text-sm font-semibold text-slate-900">
+            Patient Portal
+          </p>
+        </div>
+      </a>
+
+      {% if request.user.is_authenticated %}
+        {% with url_name=request.resolver_match.url_name %}
+          <!-- Nav pills (same visual style as doctor) -->
+          <nav class="ml-8 flex items-center gap-2 text-xs sm:text-sm rounded-full bg-slate-100 px-1 py-1">
+            <!-- Dashboard / Calendar (same view) -->
+            <a href="{% url 'patient_dashboard' %}"
+               class="px-3 py-1.5 rounded-full
+                      {% if url_name == 'patient_dashboard' %}
+                        bg-slate-900 text-white shadow-sm
+                      {% else %}
+                        text-slate-700 hover:bg-white
+                      {% endif %}">
+              Dashboard
+            </a>
+
+            <!-- Doctors directory -->
+            <a href="{% url 'doctors_list' %}"
+               class="px-3 py-1.5 rounded-full
+                      {% if url_name == 'doctors_list' %}
+                        bg-slate-900 text-white shadow-sm
+                      {% else %}
+                        text-slate-700 hover:bg-white
+                      {% endif %}">
+              Doctors
+            </a>
+
+            <!-- My appointments -->
+            <a href="{% url 'patient_appointments' %}"
+               class="px-3 py-1.5 rounded-full
+                      {% if url_name == 'patient_appointments' %}
+                        bg-slate-900 text-white shadow-sm
+                      {% else %}
+                        text-slate-700 hover:bg-white
+                      {% endif %}">
+              My Appointments
+            </a>
+
+            <!-- My medical log -->
+            <a href="{% url 'patient_log' %}"
+               class="px-3 py-1.5 rounded-full
+                      {% if url_name == 'patient_log' %}
+                        bg-slate-900 text-white shadow-sm
+                      {% else %}
+                        text-slate-700 hover:bg-white
+                      {% endif %}">
+              My Log
+            </a>
+          </nav>
+        {% endwith %}
+      {% endif %}
+
+      <!-- Logout / Login -->
+      {% if request.user.is_authenticated %}
+        <a href="{% url 'logout' %}"
+           class="ml-auto px-4 py-2 rounded-full bg-slate-900 text-xs sm:text-sm font-semibold text-white shadow hover:bg-black">
+          Logout
+        </a>
+      {% else %}
+        <a href="{% url 'login' %}"
+           class="ml-auto px-4 py-2 rounded-full bg-slate-900 text-xs sm:text-sm font-semibold text-white shadow hover:bg-black">
+          Login
+        </a>
+      {% endif %}
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto p-4">
+    {% if messages %}
+      {% for m in messages|slice:":1" %}
+        <div class="mb-3 text-sm {% if 'error' in m.tags %}text-red-600{% else %}text-emerald-700{% endif %}">
+          {{ m }}
+        </div>
+      {% endfor %}
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

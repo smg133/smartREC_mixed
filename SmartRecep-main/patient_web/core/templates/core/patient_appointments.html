@@ -1,0 +1,43 @@
+{% extends "core/base.html" %}
+{% block title %}My Appointments{% endblock %}
+
+{% block content %}
+<h1 class="text-2xl font-semibold mb-4">My Appointments</h1>
+
+<div class="space-y-4">
+  {% for a in appointments %}
+    <div class="p-4 rounded-xl bg-white shadow border">
+      <p class="text-sm">
+        <span class="font-semibold">Doctor:</span>
+        {{ a.doctor.get_full_name|default:a.doctor.username }}
+      </p>
+
+      <p class="text-sm mt-1">
+        <span class="font-semibold">When:</span>
+        {{ a.slot.start }} → {{ a.slot.end }}
+      </p>
+
+      <p class="text-sm mt-1">
+        <span class="font-semibold">Status:</span>
+        <span class="px-2 py-1 rounded-full text-xs
+          {% if a.status == 'PENDING' %} bg-yellow-100 text-yellow-700
+          {% elif a.status == 'CONFIRMED' %} bg-green-100 text-green-700
+          {% elif a.status == 'DECLINED' %} bg-red-100 text-red-700
+          {% else %} bg-slate-200 text-slate-700 {% endif %}">
+          {{ a.status }}
+        </span>
+      </p>
+
+      {% if a.reason %}
+      <p class="text-sm mt-1"><span class="font-semibold">Reason:</span> {{ a.reason }}</p>
+      {% endif %}
+
+      {% if a.notes %}
+      <p class="text-sm mt-1"><span class="font-semibold">Notes:</span> {{ a.notes }}</p>
+      {% endif %}
+    </div>
+  {% empty %}
+    <p class="text-slate-600 text-sm">No appointments yet.</p>
+  {% endfor %}
+</div>
+{% endblock %}
